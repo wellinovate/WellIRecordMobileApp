@@ -51,6 +51,7 @@ export async function lookupNin(args: {
     clearTimeout(timer);
   }
 
+  if (!res.ok) console.warn(`[nin] 2AM answered ${res.status}`);
   if (res.status === 401 || res.status === 403) throw new NinProviderError('provider_auth', res.status);
   if (res.status === 402) throw new NinProviderError('provider_balance', res.status);
   if (res.status === 404) throw new NinProviderError('not_found', res.status);
@@ -62,16 +63,24 @@ export async function lookupNin(args: {
   try {
     body = await res.json();
   } catch {
+    console.warn(`[nin] 2AM answered ${res.status} with a body that is not JSON`);
     throw new NinProviderError('bad_response', res.status);
   }
+  // Some providers wrap the record in `data`; read either shape and a few common spellings.
+  const b = body?.data && typeof body.data === 'object' ? body.data : body;
   const s = (v: unknown) => (typeof v === 'string' ? v : '');
+  const pick = (...keys: string[]) => { for (const k of keys) { const v = s(b?.[k]); if (v) return v; } return ''; };
   const record: NinRecord = {
-    firstName: s(body?.firstName),
-    lastName: s(body?.lastName),
-    middleName: s(body?.middleName),
-    dateOfBirth: s(body?.dateOfBirth),
-    requestId: s(body?.requestId).slice(0, 64),
+    firstName: pick('firstName', 'firstname', 'first_name'),
+    lastName: pick('lastName', 'lastname', 'last_name', 'surname'),
+    middleName: pick('middleName', 'middlename', 'middle_name'),
+    dateOfBirth: pick('dateOfBirth', 'dateofbirth', 'date_of_birth', 'dob', 'birthdate'),
+    requestId: pick('requestId', 'request_id').slice(0, 64),
   };
-  if (!record.firstName || !record.lastName || !record.dateOfBirth) throw new NinProviderError('bad_response', res.status);
+  if (!record.firstName || !record.lastName || !record.dateOfBirth) {
+    // Field names only, never values: shows which keys 2AM sent so a mismatch can be fixed.
+    console.warn(`[nin] 2AM record is missing a field; keys received: ${Object.keys(b && typeof b === 'object' ? b : {}).join(',')}`);
+    throw new NinProviderError('bad_response', res.status);
+  }
   return record;
 }

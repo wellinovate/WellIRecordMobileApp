@@ -62,7 +62,7 @@ export function createNin(d: NinRouteDeps) {
     if (!accountId) return res.status(401).json({ success: false, message: 'Sign in to continue.' });
     try {
       const r = await verifyNin({ accountId, nin: req.body?.nin, consent: req.body?.consent, deps });
-      if (!r.ok) return res.status(r.status).json({ success: false, code: r.code, message: r.message });
+      if (!r.ok) return res.status(r.status).json({ success: false, code: r.code, message: r.message, ...(r.detail ? { detail: r.detail } : {}) });
       if (!r.already) await d.audit?.(req, accountId, 'identity_verified', 'Identity checked against NIN');
       return res.json({ success: true, verified: true, already: Boolean(r.already), verifiedAt: r.verifiedAt });
     } catch (err: any) {
