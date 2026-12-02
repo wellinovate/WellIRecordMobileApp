@@ -62,7 +62,8 @@ export async function verifyNin(args: {
     }
     console.warn(`[nin] provider error: ${code}`); // code only, never the NIN or the response
     await deps.recordAttempt({ accountId, outcome: 'provider_error', consentAt });
-    return { ...fail(502, 'provider_error', 'The identity check is unavailable right now. Try again later.'), detail: code };
+    // The reason is in the message itself so every app version shows it (an old build ignores `detail`).
+    return { ...fail(502, 'provider_error', `The identity check is unavailable right now. Try again later. (reason: ${code})`), detail: code };
   }
 
   const m = matchIdentity(profile, record);

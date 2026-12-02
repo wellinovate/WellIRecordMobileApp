@@ -122,6 +122,7 @@ test('a provider failure carries a reason code and no NIN', async () => {
   const r = await verifyNin({ accountId: 'a', nin: '12345678901', consent: true, deps: d, env: ENV });
   assert.equal(r.code, 'provider_error');
   assert.equal(r.detail, 'provider_auth');
+  assert.match(r.message || '', /\(reason: provider_auth\)/);
   assert.ok(!JSON.stringify(r).includes('12345678901'));
 });
 
