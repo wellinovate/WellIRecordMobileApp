@@ -117,18 +117,33 @@ test('the daily cap switches the check off', async () => {
   assert.equal((await verifyNin({ accountId: 'a', nin: '12345678901', consent: true, deps: d, env: ENV })).code, 'not_available');
 });
 
-test('2AM answers with the record wrapped in data and snake_case names', async () => {
-  const fetchImpl = (async () => new Response(JSON.stringify({ data: { first_name: 'Ada', surname: 'Okafor', middle_name: '', date_of_birth: '1986-03-14', request_id: 'r1' } }), { status: 200 })) as unknown as typeof fetch;
-  const r = await lookupNin({ nin: '12345678901', env: ENV, fetchImpl });
-  assert.equal(r.firstName, 'Ada');
-  assert.equal(r.lastName, 'Okafor');
-  assert.equal(r.dateOfBirth, '1986-03-14');
-});
-
 test('a provider failure carries a reason code and no NIN', async () => {
   const d = makeDeps({ lookup: async () => { throw new NinProviderError('provider_auth', 401); } });
   const r = await verifyNin({ accountId: 'a', nin: '12345678901', consent: true, deps: d, env: ENV });
   assert.equal(r.code, 'provider_error');
   assert.equal(r.detail, 'provider_auth');
   assert.ok(!JSON.stringify(r).includes('12345678901'));
+});
+
+test('reads the record from 2AM\'s nested envelope (data.data)', async () => {
+  const envelope = { status: true, code: 200, message: 'Verification successful.', data: { transactionId: 1, requestId: 'REQ-1', status: 'success', isSandbox: true, data: { firstName: 'Chinedu', lastName: 'Okafor', middleName: 'Ike', gender: 'Male', dateOfBirth: '1990-05-14', photo: 'BIGDATA', requestId: 'REQ-1' } } };
+  const fetchImpl = (async () => new Response(JSON.stringify(envelope), { status: 200 })) as unknown as typeof fetch;
+  const r = await lookupNin({ nin: '12345678901', env: ENV, fetchImpl });
+  assert.deepEqual(r, { firstName: 'Chinedu', lastName: 'Okafor', middleName: 'Ike', dateOfBirth: '1990-05-14', requestId: 'REQ-1' });
+});
+
+test('2AM error codes map to clear reasons', async () => {
+  const cases: Array<[number, string, string]> = [
+    [403, 'client_not_approved', 'client_not_approved'],
+    [403, 'scope_not_permitted', 'scope_not_permitted'],
+    [401, 'invalid_api_key', 'provider_auth'],
+    [402, 'insufficient_balance', 'provider_balance'],
+    [422, 'validation_failed', 'bad_request'],
+    [424, 'upstream_unavailable', 'provider_down'],
+    [400, 'upstream_rejected', 'not_found'],
+  ];
+  for (const [status, errorCode, want] of cases) {
+    const fetchImpl = (async () => new Response(JSON.stringify({ status: false, code: status, message: 'x', errorCode }), { status })) as unknown as typeof fetch;
+    await assert.rejects(lookupNin({ nin: '12345678901', env: ENV, fetchImpl }), (e: any) => e instanceof NinProviderError && e.code === want, `${errorCode} -> ${want}`);
+  }
 });
