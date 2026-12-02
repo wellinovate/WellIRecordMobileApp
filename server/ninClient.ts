@@ -45,7 +45,12 @@ export async function lookupNin(args: {
       body: JSON.stringify({ nin, requestReason: cfg.reason }),
       signal: ctrl.signal,
     });
-  } catch {
+  } catch (e: any) {
+    // Why the call never got an answer: timeout, DNS or connection. Host and error name only, never the key or the NIN.
+    let host = '';
+    try { host = new URL(cfg.baseUrl).host; } catch { host = 'invalid-url'; }
+    const cause = e?.cause?.code || e?.code || '';
+    console.warn(`[nin] could not reach 2AM at ${host}: ${e?.name || 'Error'}${cause ? ` ${cause}` : ''}`);
     throw new NinProviderError('provider_down');
   } finally {
     clearTimeout(timer);
