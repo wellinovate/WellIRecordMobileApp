@@ -14,7 +14,7 @@ export interface NinDeps {
 }
 
 export interface NinResult {
-  ok: boolean; status: number; code?: string; message?: string; already?: boolean; verifiedAt?: unknown;
+  ok: boolean; status: number; code?: string; message?: string; detail?: string; already?: boolean; verifiedAt?: unknown;
 }
 
 const fail = (status: number, code: string, message: string): NinResult => ({ ok: false, status, code, message });
@@ -62,7 +62,7 @@ export async function verifyNin(args: {
     }
     console.warn(`[nin] provider error: ${code}`); // code only, never the NIN or the response
     await deps.recordAttempt({ accountId, outcome: 'provider_error', consentAt });
-    return fail(502, 'provider_error', 'The identity check is unavailable right now. Try again later.');
+    return { ...fail(502, 'provider_error', 'The identity check is unavailable right now. Try again later.'), detail: code };
   }
 
   const m = matchIdentity(profile, record);

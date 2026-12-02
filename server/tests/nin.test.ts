@@ -116,3 +116,19 @@ test('the daily cap switches the check off', async () => {
   const d = makeDeps({ countAllAttempts: async () => 200 });
   assert.equal((await verifyNin({ accountId: 'a', nin: '12345678901', consent: true, deps: d, env: ENV })).code, 'not_available');
 });
+
+test('2AM answers with the record wrapped in data and snake_case names', async () => {
+  const fetchImpl = (async () => new Response(JSON.stringify({ data: { first_name: 'Ada', surname: 'Okafor', middle_name: '', date_of_birth: '1986-03-14', request_id: 'r1' } }), { status: 200 })) as unknown as typeof fetch;
+  const r = await lookupNin({ nin: '12345678901', env: ENV, fetchImpl });
+  assert.equal(r.firstName, 'Ada');
+  assert.equal(r.lastName, 'Okafor');
+  assert.equal(r.dateOfBirth, '1986-03-14');
+});
+
+test('a provider failure carries a reason code and no NIN', async () => {
+  const d = makeDeps({ lookup: async () => { throw new NinProviderError('provider_auth', 401); } });
+  const r = await verifyNin({ accountId: 'a', nin: '12345678901', consent: true, deps: d, env: ENV });
+  assert.equal(r.code, 'provider_error');
+  assert.equal(r.detail, 'provider_auth');
+  assert.ok(!JSON.stringify(r).includes('12345678901'));
+});
