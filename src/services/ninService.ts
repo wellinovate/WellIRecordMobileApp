@@ -19,7 +19,7 @@ export const ninService = {
     } catch (e: any) {
       // The server adds a short reason code when 2AM could not be reached. Show it so support can tell what failed.
       const detail = e?.data && typeof e.data === 'object' ? (e.data as { detail?: unknown }).detail : undefined;
-      if (typeof detail === 'string' && /^[a-z_]{3,30}$/.test(detail)) e.message = `${e.message} (reason: ${detail})`;
+      if (typeof detail === 'string' && /^[a-z_]{3,30}$/.test(detail) && !String(e.message).includes('(reason:')) e.message = `${e.message} (reason: ${detail})`;
       throw e;
     }
   },
